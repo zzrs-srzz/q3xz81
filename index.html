@@ -347,7 +347,7 @@ body.locked > *:not(#gate){display:none !important}
     </div>
     <div class="stat" id="stat"></div>
     <span class="spdtxt" id="spdstat"></span>
-    <button class="sbtn" id="tvBtn" title="一键获取聚玩盒子每日测速极速影视源，合并导入misaTV（juwanhezi.com）">TV</button><button class="sbtn" id="tvZjBtn" title="laoma528/awesome-zhuiju-free · GitHub每日测速TVBox源，自动剔除标红失效源">追剧TV</button><button class="sbtn" id="tvJuBtn" title="Lightconer/tvbox-ysc-config · GitHub每日聚合TVBox源，自动剔除失败源">聚合TV</button><button class="sbtn" id="speedBtn" title="按当前访问速度排序，每次切换分类自动重测">测速：开</button>
+    <button class="sbtn" id="tvBtn" title="TV源中心：聚玩TV / 聚合TV / 精选TV 三页签切换">TV</button><button class="sbtn" id="speedBtn" title="按当前访问速度排序，每次切换分类自动重测">测速：开</button>
     <button class="sbtn" id="addBtn" title="导入一个网址（可写备注）">＋ 添加网址</button>
     <button class="sbtn" id="bakBtn" title="收藏与我的添加的备份">备份</button>
   </div>
@@ -1737,43 +1737,24 @@ document.getElementById('foot').innerHTML =
 })();
 </script>
 <script>
-/* ===== 追剧TV + 聚合TV：GitHub 每日测速 TVBox 源一键抓取（独立实现，不修改聚玩 TV 按钮逻辑） ===== */
+/* ===== TV 源中心：聚玩TV / 追剧TV / 聚合TV —— 单按钮三页签切换 ===== */
 (function(){
   'use strict';
 
-  /* ---------- 仓库定义 ---------- */
-  var REPO_ZJ = {
-    id: 'zhuiju', key: 'dh_tv_zhuiju',
-    name: '追剧TV · laoma528/awesome-zhuiju-free',
-    tag: '追剧TV',
-    readme: 'https://raw.githubusercontent.com/laoma528/awesome-zhuiju-free/main/README.md'
-  };
-  var REPO_JH = {
-    id: 'juhe', key: 'dh_tv_juhe',
-    name: '聚合TV · Lightconer/tvbox-ysc-config',
-    tag: '聚合TV',
-    rawBase: 'https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/',
-    status: 'https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/status.json',
-    sourcesCfg: 'https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/config/sources.json'
-  };
+  /* ---------- 源定义 ---------- */
+  var PLAY_BASE = (typeof location !== 'undefined' && location.protocol === 'file:')
+    ? 'https://q3xz81.pages.dev'
+    : ((typeof location !== 'undefined' && location.origin) || 'https://q3xz81.pages.dev');
   var GH_PROXY = 'https://gh-proxy.com/';
-  var PROXY_A = 'https://api.codetabs.com/v1/proxy?quest=';
-  var PROXY_B = 'https://api.allorigins.win/raw?url=';
+  var REPO_JH = {
+    key: 'dh_tv_juhe_v3',
+    rawBase: 'https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/',
+    status: 'https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/status.json'
+  };
   var PAGE_HTTPS = (typeof location !== 'undefined' && location.protocol === 'https:');
 
   /* ---------- 基础 UI ---------- */
   function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-  function modal(html, wide){
-    var d = document.createElement('div');
-    d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center';
-    var box = document.createElement('div');
-    box.style.cssText = 'background:#161c28;color:#e8eaf0;border:1px solid #2a3446;border-radius:14px;max-width:' + (wide ? '780px' : '520px') + ';width:94%;padding:20px 24px;font:14px/1.6 system-ui;box-shadow:0 18px 60px rgba(0,0,0,.55);max-height:88vh;overflow-y:auto';
-    box.innerHTML = html;
-    d.appendChild(box);
-    d.addEventListener('click', function(e){ if (e.target === d) d.remove(); });
-    document.body.appendChild(d);
-    return { root: d, box: box };
-  }
   function toast(msg, ms){
     var t = document.createElement('div');
     t.textContent = msg;
@@ -1840,18 +1821,18 @@ document.getElementById('foot').innerHTML =
   async function fetchBufSmart(url, log){
     var isGh = /raw\.githubusercontent\.com|gist\.githubusercontent\.com/.test(url);
     var httpsTarget = url.indexOf('https://') === 0;
-    var directDead = PAGE_HTTPS && !httpsTarget;          // https页面抓 http 源：直连必被混合内容拦截
+    var directDead = PAGE_HTTPS && !httpsTarget;
     var chain = [];
-    if (!directDead) chain.push(url);                      // 直连（梯子下最快）
-    if (directDead) chain.push(url.replace(/^http:/, 'https:')); // https升级尝试
-    if (isGh) chain.push(GH_PROXY + url);                  // 无梯子加速
-    chain.push(PROXY_B + encodeURIComponent(url));         // 公共CORS代理：allorigins（实测可用）
-    chain.push(PROXY_A + encodeURIComponent(url));         // codetabs（较慢，压轴）
+    if (!directDead) chain.push(url);
+    if (directDead) chain.push(url.replace(/^http:/, 'https:'));
+    if (isGh) chain.push(GH_PROXY + url);
+    chain.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(url));
+    chain.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url));
     var errs = [];
     for (var i = 0; i < chain.length; i++) {
       try {
         var isProxy = /allorigins|codetabs/.test(chain[i]);
-        var r = await fetchTimeout(chain[i], isProxy ? 15000 : 9000);   // 公共代理抓大配置慢，放宽到15s
+        var r = await fetchTimeout(chain[i], isProxy ? 15000 : 9000);
         if (!r.ok) throw new Error('HTTP ' + r.status);
         var buf = await r.arrayBuffer();
         if (!buf || !buf.byteLength) throw new Error('空响应');
@@ -1861,211 +1842,10 @@ document.getElementById('foot').innerHTML =
     }
     throw new Error('所有通道失败(' + (errs[errs.length - 1] || '未知') + ')');
   }
-
-  /* ---------- 解码层：gzip / 2423 AES / base64隐写 / 容错JSON ---------- */
-  function stripComments(s){
-    var out = '', i = 0, instr = false, esc2 = false;
-    while (i < s.length) {
-      var c = s[i];
-      if (instr) {
-        out += c;
-        if (esc2) esc2 = false;
-        else if (c === '\\') esc2 = true;
-        else if (c === '"') instr = false;
-        i++; continue;
-      }
-      if (c === '"') { instr = true; out += c; i++; continue; }
-      if (c === '/' && s[i + 1] === '/') { var j = s.indexOf('\n', i); i = j < 0 ? s.length : j; continue; }
-      if (c === '/' && s[i + 1] === '*') { var j2 = s.indexOf('*/', i + 2); i = j2 < 0 ? s.length : j2 + 2; continue; }
-      out += c; i++;
-    }
-    return out;
-  }
-  function escapeCtrlInStrings(s){
-    var out = '', instr = false, esc3 = false;
-    for (var i = 0; i < s.length; i++) {
-      var ch = s[i], code = s.charCodeAt(i);
-      if (instr) {
-        if (esc3) { out += ch; esc3 = false; continue; }
-        if (ch === '\\') { out += ch; esc3 = true; continue; }
-        if (ch === '"') { instr = false; out += ch; continue; }
-        if (code < 0x20) {
-          out += code === 10 ? '\\n' : code === 13 ? '\\r' : code === 9 ? '\\t' : '\\u' + code.toString(16).padStart(4, '0');
-          continue;
-        }
-        out += ch; continue;
-      }
-      if (ch === '"') { instr = true; out += ch; continue; }
-      out += ch;
-    }
-    return out;
-  }
-  function firstJsonSlice(s){
-    var start = s.search(/[{[]/);
-    if (start < 0) return null;
-    var depth = 0, instr = false, esc4 = false;
-    var openChar = s[start], closeChar = openChar === '{' ? '}' : ']';
-    for (var i = start; i < s.length; i++) {
-      var c = s[i];
-      if (instr) {
-        if (esc4) { esc4 = false; continue; }
-        if (c === '\\') { esc4 = true; continue; }
-        if (c === '"') instr = false;
-        continue;
-      }
-      if (c === '"') { instr = true; continue; }
-      if (c === openChar) depth++;
-      else if (c === closeChar) { depth--; if (!depth) return s.slice(start, i + 1); }
-    }
-    return null;
-  }
-  function parseLoose(t){
-    var s = stripComments(t);
-    s = s.replace(/^[ \t]*#.*$/gm, '');
-    s = s.replace(/,(\s*[}\]])/g, '$1');
-    s = s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
-    s = escapeCtrlInStrings(s);
-    try { return JSON.parse(s); } catch (e) {}
-    var slice = firstJsonSlice(s);           // 尾部垃圾/多段JSON容错
-    if (slice) return JSON.parse(slice);
-    throw new Error('无法解析为JSON');
-  }
-  async function decrypt2423(text){
-    var h = text.replace(/\s+/g, '');
-    var i = h.indexOf('2324', 4);
-    if (!h.startsWith('2423') || i < 0) throw new Error('非2423格式');
-    var keyAscii = new TextDecoder().decode((function(hex){
-      var a = new Uint8Array(hex.length / 2);
-      for (var k = 0; k < a.length; k++) a[k] = parseInt(hex.substr(k * 2, 2), 16);
-      return a;
-    })(h.slice(4, i))).padEnd(16, '0').slice(0, 16);
-    var ivRaw = (function(hex){
-      var a = new Uint8Array(hex.length / 2);
-      for (var k = 0; k < a.length; k++) a[k] = parseInt(hex.substr(k * 2, 2), 16);
-      return a;
-    })(h.slice(-26));
-    var iv = new Uint8Array(16).fill(0x30);
-    iv.set(ivRaw);
-    var pt = await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv },
-      await crypto.subtle.importKey('raw', new TextEncoder().encode(keyAscii), 'AES-CBC', false, ['decrypt']),
-      (function(hex){
-        var a = new Uint8Array(hex.length / 2);
-        for (var k = 0; k < a.length; k++) a[k] = parseInt(hex.substr(k * 2, 2), 16);
-        return a;
-      })(h.slice(i + 4, -26)));
-    return new TextDecoder().decode(new Uint8Array(pt));
-  }
-  function hexUnwrap(h){
-    var a = new Uint8Array(h.length / 2);
-    for (var k = 0; k < a.length; k++) a[k] = parseInt(h.substr(k * 2, 2), 16);
-    return new TextDecoder('utf-8').decode(a);
-  }
-  async function decodeBuf(buf){
-    var txt = await bufToText(buf);
-    var t = txt.replace(/^\uFEFF/, '').trim();
-    if (!t) throw new Error('空响应');
-    var h = t.replace(/\s+/g, '');
-    if (h.length >= 40 && /^[0-9a-fA-F]+$/.test(h.slice(0, 200))) {
-      if (h.startsWith('2423')) return parseLoose(await decrypt2423(t));
-      try { return await decodeText(hexUnwrap(h)); } catch (e) {}
-    }
-    return decodeText(t);
-  }
-  async function decodeText(t){
-    t = (t || '').replace(/^\uFEFF/, '').trim();
-    if (!t) throw new Error('空内容');
-    var m = t.match(/[A-Za-z0-9+/=\s]{8}\*\*([A-Za-z0-9+/=\s]{100,})/);
-    if (m) { try { return JSON.parse(atob(m[1].replace(/\s+/g, ''))); } catch (e) {} }
-    // 图片尾部 base64 隐写（饭太硬等：图片字节 + 末尾整段 base64 配置）
-    var m2 = t.match(/[A-Za-z0-9+/=\s]{200,}\s*$/);
-    if (m2) { try { return parseLoose(atob(m2[0].replace(/\s+/g, ''))); } catch (e) {} }
-    return parseLoose(t);
-  }
-  async function bufToText(buf){
-    var u8 = new Uint8Array(buf);
-    if (u8[0] === 0x1f && u8[1] === 0x8b) return await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    return new TextDecoder('utf-8').decode(buf);
-  }
-  function isCfg(j){ return j && typeof j === 'object' && (j.sites || j.urls || j.storeHouse); }
-  async function fetchSourceSmart(url){
-    var buf = await fetchBufSmart(url);
-    var cfg = null;
-    try { cfg = await decodeBuf(buf); } catch (e) {}
-    if (isCfg(cfg)) return cfg;
-    // HTML 落地页（肥猫.net 等）：提取页面里的 .json 配置链接重试
-    var txt = '';
-    try { txt = await bufToText(buf); } catch (e) {}
-    if (/<!doctype\s+html|<html[\s>]/i.test(txt)) {
-      var cands = (txt.match(/https?:\/\/[^"'\s<>\\]+\.json/g) || []).slice(0, 3);
-      for (var i = 0; i < cands.length; i++) {
-        try {
-          var c2 = await decodeBuf(await fetchBufSmart(cands[i]));
-          if (isCfg(c2)) return c2;
-        } catch (e2) {}
-      }
-      throw new Error('落地页未提取到配置');
-    }
-    if (cfg) return cfg;
-    throw new Error('无法解析为配置');
-  }
-  /* ---------- 合并层 ---------- */
-  function absUrl(u, base){
-    if (typeof u !== 'string' || !u) return u;
-    u = u.trim();
-    if (u.startsWith('//')) return 'https:' + u;
-    if (u.startsWith('http://') || u.startsWith('https://')) return u;
-    var m = base.match(/^(https?:\/\/[^/]+)/); if (!m) return u;
-    var root = m[1], dirn = base.slice(0, base.lastIndexOf('/') + 1);
-    if (u.startsWith('/')) return root + u;
-    var rel = u, d = dirn;
-    while (rel.startsWith('../')) { d = d.slice(0, d.replace(/\/$/, '').lastIndexOf('/') + 1); rel = rel.slice(3); }
-    while (rel.startsWith('./')) rel = rel.slice(2);
-    return d + rel;
-  }
-  function cfgKind(j){
-    if (j && Array.isArray(j.sites) && j.sites.length) return 'single';
-    if (j && (Array.isArray(j.urls) || Array.isArray(j.storeHouse))) return 'multi';
-    return 'other';
-  }
-  function warehouseUrls(j){
-    var out = [];
-    if (Array.isArray(j.urls)) j.urls.forEach(function(u){ if (u && u.url) out.push({ name: u.name || u.sourceName || '仓', url: u.url }); });
-    if (Array.isArray(j.storeHouse)) j.storeHouse.forEach(function(u){ if (u && u.sourceUrl) out.push({ name: u.sourceName || '仓', url: u.sourceUrl }); });
-    return out;
-  }
-  var NAME_FALLBACKS = {   // 主地址失效/不可达时的公开 https 镜像兜底（按源名）
-    '肥猫': ['https://6296.kstore.vip/facat.json'],
-    '王二小': ['https://d.kstore.dev/download/9280/wex.json'],
-    '小盒子4K': ['https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/4k.json'],
-    '小盒子单仓': ['https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/xiaohezi.json'],
-    '拾光多仓': ['https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/shiguang.json'],
-    '挺好分享多仓': ['https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/tinghao.json']
-  };
-  function mergeAll(items, originTxt){
-    var sites = [], parses = new Map(), usedKeys = new Set(), seenApi = new Set();
-    items.forEach(function(it){
-      var j = it.cfg, base = it.url;
-      (j.sites || []).forEach(function(s){
-        if (!s || typeof s !== 'object') return;
-        var api = absUrl(s.api || '', base);
-        if (!api || seenApi.has(api + '|' + s.type)) return;
-        seenApi.add(api + '|' + s.type);
-        var s2 = Object.assign({}, s); s2.api = api;
-        var jar = absUrl(s.jar || j.spider || '', base);
-        if (jar) s2.jar = jar;
-        if (typeof s2.ext === 'string' && /^\.{1,2}\//.test(s2.ext)) s2.ext = absUrl(s2.ext, base);
-        var k = String(s2.key || s2.name || 'src'), k2 = k, n = 2;
-        while (usedKeys.has(k2)) { k2 = k + n; n++; }
-        s2.key = k2; usedKeys.add(k2);
-        sites.push(s2);
-      });
-      (j.parses || []).forEach(function(p){ if (p && p.name && p.url) parses.set(p.name + '|' + p.url, p); });
-    });
-    return {
-      spider: '', sites: sites, parses: Array.from(parses.values()),
-      flags: ['qq', 'qiyi', 'mgtv', 'douyin', 'bled', 'sync1', 'sing1'],
-      _info: { build: fmtNow(), origin: originTxt, source_count: items.length }
-    };
+  async function fetchJSON(url){
+    var b = await fetchBufSmart(url);
+    var t = new TextDecoder('utf-8').decode(b).replace(/^\uFEFF/, '').trim();
+    return JSON.parse(t);
   }
 
   /* ---------- 并发池 ---------- */
@@ -2080,119 +1860,56 @@ document.getElementById('foot').innerHTML =
     for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) | 0; }
     return (h >>> 0).toString(36) + ':' + s.length;
   }
+  function cfgKind(j){
+    if (j && Array.isArray(j.sites) && j.sites.length) return 'single';
+    if (j && (Array.isArray(j.urls) || Array.isArray(j.storeHouse))) return 'multi';
+    return 'other';
+  }
 
-  /* ---------- 追剧TV：laoma528/awesome-zhuiju-free ---------- */
-  function visCell(c){
-    var parts = c.split(new RegExp('<' + '!-' + '-[\\s\\S]*?' + '-' + '->')).join('\u0001').split('\u0001');
-    for (var i = 0; i < parts.length; i++) {
-      var t2 = parts[i].trim().replace(/&#8288;/g, ' ').replace(/&#8209;/g, '-').replace(/\s+/g, ' ');
-      if (t2) return t2;
+  /* ---------- 聚玩TV：每日测速极速源（/tv 实时构建，失败回退静态 tv.json） ---------- */
+  async function buildPlay(force){
+    var cached = await idbGet('dh_tv_play');
+    async function finish(j, url){
+      var ver = (j && j._info && j._info.build) || strHash(JSON.stringify(j).slice(0, 4000));
+      if (!force && cached && cached.version === ver) return { fromCache: true, savedAt: cached.savedAt, data: cached.data };
+      var data = { j: j, url: url };
+      await idbSet('dh_tv_play', { version: ver, savedAt: Date.now(), data: data });
+      return { fromCache: false, data: data };
     }
-    return '';
-  }
-  function parseZhuijuTable(md){
-    var seg = (md.split(new RegExp('#{2,}\\s*TVBox\\/影视仓配置地址'))[1] || '').split('\n### ')[0];
-    var rows = [];
-    seg.split('\n').forEach(function(line){
-      if (!/^\s*\|/.test(line)) return;
-      var cells = line.split('|').map(function(x){ return x.trim(); }).filter(function(x, i, a){ return !(x === '' && (i === 0 || i === a.length - 1)); });
-      if (cells.length < 5 || cells[0].indexOf('---') >= 0 || cells[0] === '资源') return;
-      var name = cells[0].replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').trim();
-      var addr = cells[1].replace(/`/g, '').trim();
-      if (!/^https?:\/\//.test(addr)) return;
-      var stTxt = visCell(cells[3]);
-      var red = /无法/.test(stTxt) || /🔴/.test(cells[3]);
-      rows.push({
-        name: name, url: addr,
-        stars: (cells[2].match(/🌟/g) || []).length,
-        status: stTxt || '未知',
-        red: red,
-        date: visCell(cells[4]).replace(/&#8209;/g, '-')
-      });
-    });
-    return rows;
-  }
-  async function buildZhuiju(force, prog){
-    var cached = await idbGet(REPO_ZJ.key);
-    var md = await fetchBufSmart(REPO_ZJ.readme).then(function(b){ return new TextDecoder('utf-8').decode(b); });
-    var ver = strHash(md);
-    if (!force && cached && cached.version === ver) return { fromCache: true, savedAt: cached.savedAt, data: cached.data };
-    var rows = parseZhuijuTable(md);
-    var keep = rows.filter(function(r){ return !r.red; });
-    var dropped = rows.filter(function(r){ return r.red; });
-    var singles = [], failed = [];
-    // 动态兜底：聚合仓库每 12 小时测速成功的源均有 https 镜像地址，追剧同名源失败时直接借用
-    var dynFb = {};
     try {
-      var st2 = JSON.parse(await fetchBufSmart(REPO_JH.status).then(function(b){ return new TextDecoder('utf-8').decode(b); }));
-      (st2.sources || []).forEach(function(s){
-        if (s.ok && s.used_url && s.used_url !== '(缓存)' && /^https?:\/\//.test(s.used_url)) dynFb[s.name] = s.used_url;
-      });
+      var r = await fetch(PLAY_BASE + '/tv?cb=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) return await finish(await r.json(), PLAY_BASE + '/tv');
     } catch (e) {}
-    if (prog) prog(0, keep.length, 0, 0);
-    var done = 0, okN = 0;
-    await pool(keep, 8, async function(r){
-      var cfg = null, err = null;
-      try { cfg = await fetchSourceSmart(r.url); } catch (e) { err = e; }
-      if (!isCfg(cfg)) {
-        var fbs = [].concat(NAME_FALLBACKS[r.name] || [], dynFb[r.name] || []);
-        for (var fi = 0; fi < fbs.length && !isCfg(cfg); fi++) {
-          try { cfg = await fetchSourceSmart(fbs[fi]); err = null; } catch (e2) { err = e2; }
-        }
-      }
-      if (isCfg(cfg)) {
-        var kind = cfgKind(cfg);
-        singles.push({
-          name: r.name, url: r.url, stars: r.stars, date: r.date, status: r.status, kind: kind,
-          siteCount: kind === 'single' ? cfg.sites.length : 0, cfg: cfg
-        });
-        okN++;
-      } else {
-        failed.push({ name: r.name, url: r.url, reason: String((err && err.message) || err || '未知错误') });
-      }
-      done++;
-      if (prog) prog(done, keep.length, okN, done - okN);
-    });
-    var absorb = [], multiJobs = [];
-    singles.forEach(function(s){ if (s.kind === 'single') absorb.push({ name: s.name, url: s.url, cfg: s.cfg }); });
-    singles.forEach(function(s){ if (s.kind === 'multi') warehouseUrls(s.cfg).forEach(function(w){ multiJobs.push({ name: s.name + '/' + w.name, url: w.url }); }); });
-    await pool(multiJobs, 6, async function(w){
-      try {
-        var cfg = await decodeBuf(await fetchBufSmart(w.url));
-        if (cfg && Array.isArray(cfg.sites) && cfg.sites.length) absorb.push({ name: w.name, url: w.url, cfg: cfg });
-      } catch (e) {}
-    });
-    var merged = mergeAll(absorb, 'awesome-zhuiju-free 每日测速可用源合并（标红失效源已剔除，多仓已展开吸收）');
-    var data = { updated: null, merged: merged, singles: singles, failed: failed, dropped: dropped, multiCount: multiJobs.length };
-    await idbSet(REPO_ZJ.key, { version: ver, savedAt: Date.now(), data: data });
-    return { fromCache: false, data: data };
+    var r2 = await fetch(PLAY_BASE + '/tv.json?cb=' + Date.now(), { cache: 'no-store' });
+    if (!r2.ok) throw new Error('聚玩TV 源获取失败（HTTP ' + r2.status + '）');
+    return await finish(await r2.json(), PLAY_BASE + '/tv.json');
   }
 
-  /* ---------- 聚合TV：Lightconer/tvbox-ysc-config ---------- */
+  /* ---------- 聚合TV 管线：Lightconer 仓库测速镜像（快，全程同域 raw） ---------- */
   async function buildJuhe(force, prog){
     var cached = await idbGet(REPO_JH.key);
-    var st = JSON.parse(await fetchBufSmart(REPO_JH.status).then(function(b){ return new TextDecoder('utf-8').decode(b); }));
+    var st = await fetchJSON(REPO_JH.status);
     var ver = st.updated_at || strHash(JSON.stringify(st));
     if (!force && cached && cached.version === ver) return { fromCache: true, savedAt: cached.savedAt, data: cached.data };
-    var merged = await decodeBuf(await fetchBufSmart(REPO_JH.rawBase + '单仓聚合.json'));
+    var merged = await fetchJSON(REPO_JH.rawBase + '单仓聚合.json');
     if (!merged || typeof merged !== 'object') throw new Error('单仓聚合.json 解析失败');
     var okList = (st.sources || []).filter(function(s){ return s.ok; });
     var badList = (st.sources || []).filter(function(s){ return !s.ok; });
-    if (merged && typeof merged === 'object') {
-      if (!merged._info) merged._info = {};
-      merged._info.source_count = okList.length;   // 仓库自带单仓聚合无 _info，补齐展示
-    }
+    if (!merged._info) merged._info = {};
+    merged._info.source_count = okList.length;
     if (prog) prog(0, okList.length, 0, 0);
     var singles = [], done = 0, okN = 0;
     await pool(okList, 8, async function(s){
+      var mirror = REPO_JH.rawBase + encodeURIComponent(s.id) + '.json';
       try {
-        var cfg = await decodeBuf(await fetchBufSmart(REPO_JH.rawBase + s.id + '.json'));
+        var cfg = await fetchJSON(mirror);
         if (!cfg || typeof cfg !== 'object') throw new Error('非对象配置');
         var kind = cfgKind(cfg);
+        var siteCount = kind === 'single' ? cfg.sites.length : 0;
         singles.push({
-          name: s.name, url: REPO_JH.rawBase + encodeURIComponent(s.id) + '.json', upstream: s.used_url || '',
+          name: s.name, url: mirror, upstream: s.used_url || '',
           status: s.used_url === '(缓存)' ? '缓存' : '成功', kind: kind,
-          siteCount: kind === 'single' ? cfg.sites.length : 0, cfg: cfg
+          siteCount: siteCount, cfg: cfg
         });
         okN++;
       } catch (e) { badList.push({ name: s.name, error: '镜像抓取失败: ' + (e.message || e) }); }
@@ -2209,6 +1926,60 @@ document.getElementById('foot').innerHTML =
     return { fromCache: false, data: data };
   }
 
+  /* ---------- 精选TV：hebijunge/tvbox-config 每日实测订阅（只抓推荐订阅 + 能播精选，不抓全家桶/直播） ---------- */
+  var HEBI = {
+    key: 'dh_tv_hebi',
+    commitApi: 'https://api.github.com/repos/hebijunge/tvbox-config/commits?per_page=1',
+    items: [
+      { name: '推荐订阅', desc: '只含实测能连通的源，日常首选（全家桶 4000+ 站大源不抓取）',
+        urls: [
+          'https://raw.githubusercontent.com/hebijunge/tvbox-config/main/tvbox_recommended.json',
+          'https://github.com/hebijunge/tvbox-config/releases/download/latest/tvbox_recommended.json',
+          'https://cdn.jsdelivr.net/gh/hebijunge/tvbox-config@main/tvbox_recommended.json'
+        ] },
+      { name: '能播精选', desc: '只含实测能播的源，最严口径（直播源不抓取）',
+        urls: [
+          'https://hebijunge.github.io/tvbox-config/exports/healthy.json',
+          'https://raw.githubusercontent.com/hebijunge/tvbox-config/main/exports/healthy.json',
+          'https://cdn.jsdelivr.net/gh/hebijunge/tvbox-config@main/exports/healthy.json'
+        ] }
+    ]
+  };
+  async function hebiVersion(){
+    try {
+      var j = await fetchJSON(HEBI.commitApi);
+      if (Array.isArray(j) && j[0] && j[0].sha) return j[0].sha;
+    } catch (e) {}
+    return null;
+  }
+  async function buildHebi(force, prog){
+    var cached = await idbGet(HEBI.key);
+    var ver = await hebiVersion();
+    if (!force && cached && ver && cached.version === ver) return { fromCache: true, savedAt: cached.savedAt, data: cached.data };
+    if (prog) prog(0, HEBI.items.length, 0, 0);
+    var items = [];
+    for (var i = 0; i < HEBI.items.length; i++) {
+      var def = HEBI.items[i], cfg = null, err = null, usedUrl = '';
+      for (var u = 0; u < def.urls.length && !cfg; u++) {
+        try { cfg = await fetchJSON(def.urls[u]); usedUrl = def.urls[u]; }
+        catch (e2) { err = e2; }
+      }
+      if (!cfg || typeof cfg !== 'object') throw new Error(def.name + ' 抓取失败：' + ((err && err.message) || '所有通道均不可达'));
+      items.push({
+        name: def.name, desc: def.desc, url: def.urls[0],
+        siteCount: Array.isArray(cfg.sites) ? cfg.sites.length : 0,
+        parseCount: Array.isArray(cfg.parses) ? cfg.parses.length : 0,
+        liveCount: Array.isArray(cfg.lives) ? cfg.lives.length : 0, cfg: cfg
+      });
+      if (prog) prog(i + 1, HEBI.items.length, items.length, 0);
+    }
+    if (!ver) ver = strHash(JSON.stringify(items.map(function(x){ return [x.url, x.siteCount, x.parseCount]; })));
+    if (!force && cached && cached.version === ver) return { fromCache: true, savedAt: cached.savedAt, data: cached.data };
+    var data = { items: items };
+    await idbSet(HEBI.key, { version: ver, savedAt: Date.now(), data: data });
+    return { fromCache: false, data: data };
+  }
+
   /* ---------- 渲染 ---------- */
   var CSS_BTN = 'padding:5px 10px;border-radius:7px;border:0;background:#3b82f6;color:#fff;cursor:pointer;font:12px system-ui';
   var CSS_BTN2 = 'padding:5px 10px;border-radius:7px;border:1px solid #3b506e;background:transparent;color:#9ecbff;cursor:pointer;font:12px system-ui';
@@ -2220,212 +1991,253 @@ document.getElementById('foot').innerHTML =
     var label = st === '成功' ? '成功' : st === '缓存' ? '缓存' : st === '失败' ? '失败剔除' : String(status).trim();
     return '<span style="display:inline-block;padding:1px 8px;border-radius:99px;background:' + color + '22;color:' + color + ';font-size:12px">' + esc(label) + '</span>';
   }
-  function starTxt(n){ return n ? '<span style="color:#fbbf24">' + '★'.repeat(Math.min(n, 5)) + '</span>' : ''; }
-
-  function renderResult(def, res){
-    var data = res.data, merged = data.merged || {}, singles = data.singles || [], failed = data.failed || [];
-    var totalSites = (merged.sites || []).length;
-    var cacheLine = res.fromCache
-      ? '📦 仓库无更新 · 展示上次结果（抓取于 ' + fmtTs(res.savedAt) + '），点下方「强制重新抓取」可重抓'
-      : '✅ 本次为全新抓取（' + fmtNow() + '），结果已缓存，重复点击不再重复抓取';
-    var html = '<h3 style="margin:0 0 4px">📺 ' + esc(def.name) + '</h3>'
-      + '<div style="opacity:.75;margin-bottom:8px;font-size:13px">'
-      + (data.updated ? '上游更新时间：<b>' + esc(data.updated) + '</b>（北京时间）<br>' : '')
-      + esc(cacheLine) + '</div>'
-      + '<div style="background:#1b2436;border-radius:10px;padding:10px 14px;margin-bottom:12px">'
-      + '<div style="font-weight:600;margin-bottom:6px">📦 可用站点合并大源</div>'
-      + '<div style="opacity:.8;font-size:13px;margin-bottom:8px">合并站点 <b style="color:#9ecbff">' + totalSites + '</b> 个 · 解析 <b>' + ((merged.parses || []).length) + '</b> 条'
-      + (data.multiCount ? ' · 多仓展开 ' + data.multiCount + ' 路' : '')
-      + (data.dropped && data.dropped.length ? ' · 标红剔除 ' + data.dropped.length + ' 个' : '')
-      + ' · 参与合并源 ' + ((merged._info && merged._info.source_count) || 0) + ' 个</div>'
+  function rowHtml(s, idx){
+    var meta = s.kind === 'multi' ? '多仓订阅 · 内含多个单仓' : s.kind === 'single' ? '单仓 · 站点 ' + s.siteCount + ' 个' : '其他';
+    return '<div style="border-bottom:1px solid #223045;padding:10px 2px">'
+      + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+      + chip(s.status)
+      + '<b style="font-size:14px">' + esc(s.name) + '</b>'
+      + '<span style="opacity:.65;font-size:12px">' + meta + '</span>'
+      + '</div>'
+      + '<div style="opacity:.6;font-size:12px;word-break:break-all;margin:3px 0 6px;font-family:monospace">'
+      + esc(s.url) + (s.upstream ? '<br>上游原址 ' + esc(s.upstream) : '') + '</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-      + '<button data-act="m-copy" style="' + CSS_BTN + '">复制合并JSON</button>'
-      + '<button data-act="m-dl" style="' + CSS_BTN + '">下载合并JSON</button>'
-      + (def.id === 'juhe'
-        ? '<button data-act="m-link" style="' + CSS_BTN + '">复制导入链接</button><button data-act="m-linkp" style="' + CSS_BTN2 + '">复制加速导入链接</button>'
-        : '<span style="opacity:.6;font-size:12px;align-self:center">合并源为本地实时构建，复制/下载JSON后可在TVBox用剪贴板导入</span>')
-      + '</div>'
-      + (def.id === 'juhe' ? '<div style="opacity:.6;font-size:12px;margin-top:6px;word-break:break-all">多仓订阅：' + esc(data.duocangLink || '') + '</div>' : '')
-      + '</div>'
-      + '<div style="font-weight:600;margin:2px 0 8px">📃 单源列表（' + singles.length + ' 个可用，点击按钮一键复制/导出）</div>'
-      + '<div style="border:1px solid #2a3446;border-radius:10px;padding:4px 10px" class="zj-list">';
-    singles.forEach(function(s, idx){
-      html += '<div style="border-bottom:1px solid #223045;padding:10px 2px">'
-        + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
-        + chip(s.status)
-        + '<b style="font-size:14px">' + esc(s.name) + '</b>'
-        + starTxt(s.stars)
-        + '<span style="opacity:.65;font-size:12px">' + (s.kind === 'multi' ? '多仓订阅' : '单仓') + ' · 站点 ' + s.siteCount + ' 个'
-        + (s.date ? ' · 检测 ' + esc(s.date) : '') + '</span>'
-        + '</div>'
-        + '<div style="opacity:.6;font-size:12px;word-break:break-all;margin:3px 0 6px;font-family:monospace">'
-        + (def.id === 'juhe' && s.upstream ? '上游 ' + esc(s.upstream) + '<br>' : '') + esc(s.url) + '</div>'
-        + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-        + '<button data-act="s-link" data-i="' + idx + '" style="' + CSS_BTN + '">复制导入链接</button>'
-        + '<button data-act="s-json" data-i="' + idx + '" style="' + CSS_BTN + '">复制JSON</button>'
-        + '<button data-act="s-dl" data-i="' + idx + '" style="' + CSS_BTN2 + '">下载JSON</button>'
-        + '</div></div>';
+      + '<button data-act="s-link" data-i="' + idx + '" style="' + CSS_BTN + '">复制订阅地址</button>'
+      + '<button data-act="s-dl" data-i="' + idx + '" style="' + CSS_BTN2 + '">下载JSON</button>'
+      + '</div></div>';
+  }
+  function failedHtml(data){
+    var failed = data.failed || [], dropped = data.dropped || [];
+    if (!failed.length && !dropped.length) return '';
+    var html = '<details style="margin-top:10px;opacity:.75;font-size:12px"><summary>抓取失败/已剔除明细（' + (failed.length + dropped.length) + '）</summary>';
+    failed.forEach(function(f){
+      html += '<div style="padding:3px 0">❌ ' + esc(f.name) + (f.reason ? ' — ' + esc(f.reason) : '') + (f.url ? ' <span style="font-family:monospace;opacity:.7">' + esc(f.url) + '</span>' : '') + '</div>';
     });
-    if (!singles.length) html += '<div style="padding:14px;opacity:.7">没有可用源 —— 多半是网络无法直连，建议开启梯子后点「强制重新抓取」。</div>';
-    html += '</div>';
-    if (failed.length) {
-      html += '<details style="margin-top:10px;opacity:.75;font-size:12px"><summary>抓取失败/已剔除明细（' + failed.length + '）</summary>';
-      failed.forEach(function(f){
-        html += '<div style="padding:3px 0">❌ ' + esc(f.name) + (f.reason ? ' — ' + esc(f.reason) : '') + (f.url ? ' <span style="font-family:monospace;opacity:.7">' + esc(f.url) + '</span>' : '') + '</div>';
-      });
-      if (data.dropped && data.dropped.length) data.dropped.forEach(function(r){
-        html += '<div style="padding:3px 0">🚫 ' + esc(r.name) + '（上游测速标红，已跳过）<span style="font-family:monospace;opacity:.7"> ' + esc(r.url) + '</span></div>';
-      });
-      html += '</details>';
-    } else if (data.dropped && data.dropped.length) {
-      html += '<div style="margin-top:8px;opacity:.7;font-size:12px">🚫 已按上游测速剔除标红源 ' + data.dropped.length + ' 个：' + esc(data.dropped.map(function(r){ return r.name; }).join('、')) + '</div>';
-    }
-    html += '<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center" class="zj-foot">'
-      + '<span style="opacity:.6;font-size:12px">提示：GitHub 直连/gh-proxy 加速已自动尝试；抓取失败请开梯子后点强制重抓</span>'
+    dropped.forEach(function(r){
+      html += '<div style="padding:3px 0">🚫 ' + esc(r.name) + '（上游测速标红，已跳过）<span style="font-family:monospace;opacity:.7"> ' + esc(r.url) + '</span></div>';
+    });
+    return html + '</details>';
+  }
+  function footHtml(){
+    return '<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center" class="zj-foot">'
+      + '<span style="opacity:.6;font-size:12px">提示：抓取失败请开梯子后点强制重抓；结果已缓存，仓库无更新不重复抓</span>'
       + '<button data-act="refetch" style="' + CSS_BTN2 + '">🔄 强制重新抓取</button>'
       + '<button data-act="close" style="padding:5px 10px;border-radius:7px;border:0;background:#9ca3af;color:#fff;cursor:pointer;font:12px system-ui">关闭</button>'
       + '</div>';
-    var m = modal(html, true);
-    var btnRefetch = null;
-    m.box.addEventListener('click', function(ev){
-      var b = ev.target.closest('button[data-act]');
-      if (!b) return;
-      var act = b.getAttribute('data-act'), i = +b.getAttribute('data-i');
-      if (act === 'm-copy') copyText(JSON.stringify(merged), '已复制合并JSON（' + totalSites + ' 站点）');
-      else if (act === 'm-dl') downloadJSON(def.tag + '-合并大源-' + (data.updated || fmtNow()).replace(/[: ]/g, '-') + '.json', merged);
-      else if (act === 'm-link') copyText(data.juheLink, '已复制导入链接（TVBox→设置→配置地址粘贴）');
-      else if (act === 'm-linkp') copyText(GH_PROXY + data.juheLink, '已复制加速导入链接（无梯子可用）');
-      else if (act === 's-link') copyText(singles[i].url, '已复制 ' + singles[i].name + ' 导入链接');
-      else if (act === 's-json') copyText(JSON.stringify(singles[i].cfg), '已复制 ' + singles[i].name + ' JSON');
-      else if (act === 's-dl') downloadJSON(def.tag + '-' + singles[i].name + '.json', singles[i].cfg);
-      else if (act === 'close') m.root.remove();
-      else if (act === 'refetch') {
-        if (btnRefetch) return; btnRefetch = true;
-        b.textContent = '重抓中…'; b.disabled = true;
-        var pm = progressModal(def.tag);
-        run(def, true, function(d, t, o, f){ pm.update(d, t, o, f); })
-          .then(function(res2){ m.root.remove(); pm.close(); renderResult(def, res2); })
-          .catch(function(e){ m.root.remove(); pm.close(); showFatal(def, e); });
-      }
+  }
+  function cacheLine(res){
+    return res.fromCache
+      ? '📦 仓库无更新 · 展示上次结果（抓取于 ' + fmtTs(res.savedAt) + '），点「强制重新抓取」可重抓'
+      : '✅ 本次为全新抓取（' + fmtNow() + '），结果已缓存，重复点击不再重复抓取';
+  }
+  function renderPlay(res){
+    var j = res.data.j, info = j._info || {}, url = res.data.url;
+    return '<h3 style="margin:0 0 4px">🎬 聚玩TV · 每日测速极速源</h3>'
+      + '<div style="opacity:.75;margin-bottom:10px">'
+      + (info.build ? '构建时间 ' + esc(info.build) + '<br>' : '')
+      + '极速源 ' + (info.sources ? info.sources.length : (info.source_count || '?')) + ' 个 · 合并站点 <b>' + (j.sites ? j.sites.length : '?') + '</b> 个</div>'
+      + '<div style="background:#1b2436;border-radius:8px;padding:9px 12px;word-break:break-all;font-family:monospace;font-size:12px;color:#9ecbff">' + esc(url) + '</div>'
+      + '<div style="opacity:.65;margin-top:8px">misaTV / TVBox 影视仓 → 设置 → 配置地址，粘贴上面链接即可（链接永远返回当天测速最快的极速源）</div>'
+      + '<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">'
+      + '<button data-act="p-link" style="' + CSS_BTN + '">复制订阅地址</button>'
+      + '<button data-act="p-dl" style="' + CSS_BTN + '">下载JSON</button>'
+      + '</div>' + footHtml();
+  }
+  function renderJuhe(res){
+    var data = res.data, merged = data.merged || {}, singles = data.singles || [];
+    var html = '<h3 style="margin:0 0 4px">🧩 聚合TV · 两种订阅入口 + 仓库镜像列表</h3>'
+      + '<div style="opacity:.75;margin-bottom:8px;font-size:13px">'
+      + (data.updated ? '上游更新时间：<b>' + esc(data.updated) + '</b>（北京时间） · ' : '')
+      + esc(cacheLine(res)) + '</div>'
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">'
+      + '<div style="flex:1;min-width:300px;background:#1b2436;border-radius:10px;padding:10px 14px">'
+      + '<div style="font-weight:600;margin-bottom:6px">📦 单仓聚合 · 合并大源（开箱即用）</div>'
+      + '<div style="opacity:.8;font-size:13px;margin-bottom:8px">全部源站点合并成一个配置：站点 <b style="color:#9ecbff">' + (merged.sites || []).length + '</b> 个 · 解析 <b>' + ((merged.parses || []).length) + '</b> 条 · 参与源 ' + ((merged._info && merged._info.source_count) || 0) + ' 个</div>'
+      + '<div style="opacity:.6;font-size:12px;word-break:break-all;font-family:monospace;margin-bottom:8px">' + esc(data.juheLink || '') + '</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+      + '<button data-act="m-link" style="' + CSS_BTN + '">复制订阅地址</button>'
+      + '<button data-act="m-dl" style="' + CSS_BTN + '">下载JSON</button>'
+      + '</div></div>'
+      + '<div style="flex:1;min-width:300px;background:#1b2436;border-radius:10px;padding:10px 14px">'
+      + '<div style="font-weight:600;margin-bottom:6px">🧭 多仓订阅（App 内可切换各源）</div>'
+      + '<div style="opacity:.8;font-size:13px;margin-bottom:8px">聚合下方全部 ' + singles.length + ' 个单仓，导入一次全都有，App 里可随时切换</div>'
+      + '<div style="opacity:.6;font-size:12px;word-break:break-all;font-family:monospace;margin-bottom:8px">' + esc(data.duocangLink || '') + '</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+      + '<button data-act="z-link" style="' + CSS_BTN + '">复制订阅地址</button>'
+      + '</div></div>'
+      + '</div>'
+      + '<div style="font-weight:600;margin:2px 0 8px">📃 单仓镜像列表（' + singles.length + ' 个可用 · 主链接为 GitHub 镜像，副行为上游原址）</div>'
+      + '<div style="border:1px solid #2a3446;border-radius:10px;padding:4px 10px" class="zj-list">';
+    singles.forEach(function(s, idx){ html += rowHtml(s, idx); });
+    if (!singles.length) html += '<div style="padding:14px;opacity:.7">没有可用源 —— 建议开启梯子后点「强制重新抓取」。</div>';
+    html += '</div>' + failedHtml(data) + footHtml();
+    return html;
+  }
+  function renderHebi(res){
+    var items = (res.data && res.data.items) || [];
+    var html = '<h3 style="margin:0 0 4px">🧪 精选TV · hebijunge 每日实测订阅</h3>'
+      + '<div style="opacity:.75;margin-bottom:8px;font-size:13px">'
+      + '只收录「<b>推荐订阅</b>」与「<b>能播精选</b>」两个源；全家桶 4000+ 站大源与直播源一律不抓<br>'
+      + esc(cacheLine(res)) + '</div>'
+      + '<div style="border:1px solid #2a3446;border-radius:10px;padding:4px 10px" class="zj-list">';
+    items.forEach(function(s, idx){
+      html += '<div style="border-bottom:1px solid #223045;padding:12px 2px">'
+        + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+        + chip('成功')
+        + '<b style="font-size:15px">' + esc(s.name) + '</b>'
+        + '<span style="opacity:.65;font-size:12px">站点 ' + s.siteCount + ' · 解析 ' + s.parseCount + ' 条' + (s.liveCount ? ' · 直播分组 ' + s.liveCount : '') + '</span>'
+        + '</div>'
+        + '<div style="opacity:.7;font-size:12px;margin:4px 0 2px">' + esc(s.desc) + '</div>'
+        + '<div style="opacity:.6;font-size:12px;word-break:break-all;margin:3px 0 8px;font-family:monospace">' + esc(s.url) + '</div>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+        + '<button data-act="h-link" data-i="' + idx + '" style="' + CSS_BTN + '">复制导入链接</button>'
+        + '<button data-act="h-dl" data-i="' + idx + '" style="' + CSS_BTN2 + '">下载JSON</button>'
+        + '</div></div>';
     });
+    if (!items.length) html += '<div style="padding:14px;opacity:.7">没有抓到任何源 —— 建议开启梯子后点「强制重新抓取」。</div>';
+    html += '</div>'
+      + '<div style="opacity:.55;font-size:12px;margin-top:8px">无法直连时可在地址前加国内快线前缀 <span style="font-family:monospace">https://gh.halonice.com/</span>（该站每日测速自动择优的同源快线）</div>'
+      + footHtml();
+    return html;
   }
-  function showFatal(def, e){
-    var m = modal('<h3>📺 ' + esc(def.name) + ' 抓取失败</h3>'
-      + '<div style="opacity:.8;margin:8px 0">' + esc(e.message || String(e)) + '</div>'
-      + '<div style="background:#2b1f1f;border:1px solid #7f1d1d;border-radius:8px;padding:10px 12px;color:#fca5a5">'
-      + 'GitHub 及全部加速通道均无法访问。建议：<b>开启梯子</b>后重新点击按钮重试（抓取结果会缓存，之后不开梯子也能查看）。</div>'
-      + '<div style="margin-top:12px"><button data-x="1" style="' + CSS_BTN + '">关闭</button></div>', false);
-    m.box.querySelector('button[data-x]').onclick = function(){ m.root.remove(); };
-  }
-  function progressModal(tag){
-    var m = modal('<h3 style="margin:0 0 6px">📺 ' + esc(tag) + ' 抓取中…</h3>'
-      + '<div style="opacity:.8;font-size:13px">正在检测仓库更新并抓取各源（每个源自动尝试多条网络通道，请稍候）</div>'
-      + '<div class="pj-line" style="margin-top:10px;color:#9ecbff;font-size:15px">准备中…</div>', false);
-    return {
-      update: function(done, total, ok, fail){
-        var el = m.box.querySelector('.pj-line'); if (!el) return;
-        if (!total) { el.textContent = '正在读取仓库数据…'; return; }
-        el.textContent = '进度 ' + done + ' / ' + total + ' · 可用源 ' + ok + ' · 失败 ' + fail;
-      },
-      close: function(){ m.root.remove(); }
-    };
-  }
-  function run(def, force, prog){
-    return (def.id === 'zhuiju' ? buildZhuiju(force, prog) : buildJuhe(force, prog));
-  }
-  function bind(def, btnId){
-    var btn = document.getElementById(btnId);
-    if (!btn) return;
-    btn.addEventListener('click', function(){
-      var old = btn.textContent;
-      btn.textContent = '…'; btn.disabled = true;
-      var pm = progressModal(def.tag);
-      run(def, false, function(d, t, o, f){ pm.update(d, t, o, f); })
-        .then(function(res){
-          pm.close();
-          if (res.fromCache) toast('仓库无更新，直接展示上次抓取结果', 2600);
-          renderResult(def, res);
-        })
-        .catch(function(e){ pm.close(); showFatal(def, e); })
-        .finally(function(){ btn.textContent = old; btn.disabled = false; });
-    });
-  }
-  bind(REPO_ZJ, 'tvZjBtn');
-  bind(REPO_JH, 'tvJuBtn');
-})();
-</script>
-<script>
-/* ===== TV 一键源按钮：抓取每日测速极速源合并配置（/tv 实时构建，失败回退静态 tv.json） ===== */
-(function(){
-  var btn = document.getElementById('tvBtn');
-  if (!btn) return;
-  function modal(html){
+
+  /* ---------- 源中心弹窗：三页签 ---------- */
+  var TAB_ORDER = ['play', 'juhe', 'hebi'];
+  var TAB_INFO = {
+    play: { tag: '🎬 聚玩TV', builder: buildPlay },
+    juhe: { tag: '🧩 聚合TV', builder: buildJuhe },
+    hebi: { tag: '🧪 精选TV', builder: buildHebi }
+  };
+  var state = null;
+  function openCenter(){
     var d = document.createElement('div');
     d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center';
     var box = document.createElement('div');
-    box.style.cssText = 'background:#161c28;color:#e8eaf0;border:1px solid #2a3446;border-radius:14px;max-width:520px;width:92%;padding:22px 24px;font:14px/1.6 system-ui;box-shadow:0 18px 60px rgba(0,0,0,.55)';
-    box.innerHTML = html;
+    box.style.cssText = 'background:#161c28;color:#e8eaf0;border:1px solid #2a3446;border-radius:14px;max-width:800px;width:94%;padding:16px 20px;font:14px/1.6 system-ui;box-shadow:0 18px 60px rgba(0,0,0,.55);max-height:88vh;display:flex;flex-direction:column';
+    var bar = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px" class="tv-tabbar">';
+    TAB_ORDER.forEach(function(id){
+      bar += '<button data-tab="' + id + '" style="padding:6px 14px;border-radius:8px;border:1px solid #3b506e;background:transparent;color:#9ecbff;cursor:pointer;font:13px system-ui">' + TAB_INFO[id].tag + '</button>';
+    });
+    bar += '<span style="flex:1"></span><button data-act-x="xclose" style="padding:6px 12px;border-radius:8px;border:0;background:#9ca3af;color:#fff;cursor:pointer;font:13px system-ui">✕</button></div>';
+    box.innerHTML = bar + '<div class="tv-content" style="overflow-y:auto;flex:1;min-height:0"></div>';
     d.appendChild(box);
     d.addEventListener('click', function(e){ if (e.target === d) d.remove(); });
     document.body.appendChild(d);
-    return { root: d, box: box };
+    state = { root: d, content: box.querySelector('.tv-content'), res: {}, loading: {}, cur: null };
+    state.content.addEventListener('click', onContentClick);
+    box.querySelector('.tv-tabbar').addEventListener('click', function(ev){
+      var xb = ev.target.closest('button[data-act-x]');
+      if (xb) { d.remove(); return; }
+      var tb = ev.target.closest('button[data-tab]');
+      if (tb) switchTab(tb.getAttribute('data-tab'));
+    });
+    var last = null;
+    try { last = localStorage.getItem('dh-tv-tab'); } catch (e) {}
+    switchTab(TAB_ORDER.indexOf(last) >= 0 ? last : 'juhe');
   }
-  function toast(msg){
-    var t = document.createElement('div');
-    t.textContent = msg;
-    t.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:8px;z-index:10000;font:13px system-ui';
-    document.body.appendChild(t);
-    setTimeout(function(){ t.remove(); }, 1800);
+  function paintTabs(){
+    var bar = state.root.querySelector('.tv-tabbar');
+    bar.querySelectorAll('button[data-tab]').forEach(function(b){
+      var on = b.getAttribute('data-tab') === state.cur;
+      b.style.background = on ? '#3b82f6' : 'transparent';
+      b.style.borderColor = on ? '#3b82f6' : '#3b506e';
+      b.style.color = on ? '#fff' : '#9ecbff';
+    });
   }
-  async function getCfg(){
-    // 优先 /tv（Pages Function 实时构建），失败回退静态 tv.json
-    try {
-      var r = await fetch('/tv?cb=' + Date.now(), {cache:'no-store'});
-      if (r.ok) { var j = await r.json(); return { j: j, src: location.origin + '/tv' }; }
-    } catch(e) {}
-    var r2 = await fetch('./tv.json?cb=' + Date.now(), {cache:'no-store'});
-    if (!r2.ok) throw new Error('获取失败');
-    return { j: await r2.json(), src: location.origin + '/tv.json' };
+  function switchTab(id){
+    state.cur = id;
+    try { localStorage.setItem('dh-tv-tab', id); } catch (e) {}
+    paintTabs();
+    ensure(id);
   }
-  btn.addEventListener('click', function(){
-    btn.textContent = 'TV…'; btn.disabled = true;
-    toast('正在抓取今日测速极速源，约需 10~30 秒…');
-    getCfg().then(function(res){
-      var j = res.j, src = res.src;
-      var info = j._info || {};
-      var url = src;
-      var html = '<h3 style="margin:0 0 6px">📺 TV 每日极速源</h3>'
-        + '<div style="opacity:.75;margin-bottom:10px">'
-        + (info.build ? '构建时间 ' + info.build + '<br>' : '')
-        + '极速源 ' + (info.sources ? info.sources.length : (info.source_count || '?')) + ' 个 · 合并站点 <b>' + (j.sites ? j.sites.length : '?') + '</b> 个</div>'
-        + '<div style="background:#222b3c;border-radius:8px;padding:9px 12px;word-break:break-all;font-family:monospace;font-size:12px;color:#9ecbff">' + url + '</div>'
-        + '<div style="opacity:.65;margin-top:8px">misaTV / TVBox 影视仓 → 设置 → 配置地址，粘贴上面链接即可（链接永远返回当天测速最快的极速源）</div>';
-      var m = modal(html + '<div class="tv-foot"></div>');
-      var footHost = m.box.querySelector('.tv-foot');
-      footHost.style.cssText = 'margin-top:14px;display:flex;gap:10px;flex-wrap:wrap';
-      function mkBtn(label, fn){
-        var b = document.createElement('button');
-        b.textContent = label;
-        b.style.cssText = 'padding:8px 14px;border-radius:8px;border:0;background:#3b82f6;color:#fff;cursor:pointer;font:13px system-ui';
-        b.onclick = fn; footHost.appendChild(b); return b;
-      }
-      mkBtn('复制导入链接', function(){ navigator.clipboard.writeText(url).then(function(){ toast('已复制 ' + url); }, function(){
-        var i = document.createElement('input'); i.value = url; document.body.appendChild(i); i.select();
-        document.execCommand('copy'); i.remove(); toast('已复制');
-      }); });
-      mkBtn('下载JSON', function(){
-        var blob = new Blob([JSON.stringify(j)], {type:'application/json'});
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-        a.download = 'tv-极速源-' + (info.build || '').replace(/[: ]/g,'-').slice(0,16) + '.json';
-        a.click(); URL.revokeObjectURL(a.href);
+  function progLine(text){
+    state.content.innerHTML = '<div style="padding:24px 6px;text-align:center">'
+      + '<div style="font-size:15px;color:#9ecbff" class="tv-pj">' + esc(text) + '</div>'
+      + '<div style="opacity:.6;font-size:12px;margin-top:6px">每个源自动尝试多条网络通道，失败可开梯子后强制重抓</div></div>';
+    return state.content.querySelector('.tv-pj');
+  }
+  function ensure(id){
+    if (state.res[id]) { renderTab(id); return; }
+    if (state.loading[id]) return;
+    state.loading[id] = true;
+    var line = progLine(id === 'play' ? '正在抓取聚玩极速源（约需 10~30 秒）…' : '正在检测仓库更新并抓取各源…');
+    function prog(done, total, ok, fail){
+      if (!line || !line.isConnected) return;
+      if (!total) { line.textContent = '正在读取仓库数据…'; return; }
+      line.textContent = '进度 ' + done + ' / ' + total + ' · 可用源 ' + ok + ' · 失败 ' + fail;
+    }
+    TAB_INFO[id].builder(false, id === 'play' ? undefined : prog)
+      .then(function(res){
+        state.res[id] = res;
+        state.loading[id] = false;
+        if (state.cur === id) renderTab(id);
+      })
+      .catch(function(e){
+        state.loading[id] = false;
+        if (state.cur === id) renderFatal(id, e);
       });
-      var close = mkBtn('关闭', function(){ m.root.remove(); });
-      close.style.background = '#9ca3af';
-    }).catch(function(e){
-      modal('<h3>📺 TV 源获取失败</h3><div style="opacity:.7">' + (e.message || e) + '</div>');
-    }).finally(function(){ btn.textContent = 'TV'; btn.disabled = false; });
-  });
+  }
+  function renderTab(id){
+    if (state.cur !== id) return;
+    var res = state.res[id];
+    if (!res) return;
+    state.content.innerHTML = id === 'play' ? renderPlay(res) : id === 'hebi' ? renderHebi(res) : renderJuhe(res);
+    if (res.fromCache) toast('仓库无更新，直接展示上次抓取结果', 2400);
+  }
+  function renderFatal(id, e){
+    state.content.innerHTML = '<h3 style="margin:0 0 6px">' + esc(TAB_INFO[id].tag) + ' 抓取失败</h3>'
+      + '<div style="opacity:.8;margin:8px 0">' + esc(e.message || String(e)) + '</div>'
+      + '<div style="background:#2b1f1f;border:1px solid #7f1d1d;border-radius:8px;padding:10px 12px;color:#fca5a5">'
+      + '所有网络通道均无法访问。建议：<b>开启梯子</b>后重试（抓取结果会缓存，之后不开梯子也能查看）。</div>'
+      + '<div style="margin-top:12px"><button data-act="refetch" style="' + CSS_BTN + '">重试</button> '
+      + '<button data-act="close" style="' + CSS_BTN2 + '">关闭</button></div>';
+  }
+  function onContentClick(ev){
+    var b = ev.target.closest('button[data-act]');
+    if (!b) return;
+    var act = b.getAttribute('data-act'), i = +b.getAttribute('data-i'), tab = state.cur;
+    var res = state.res[tab];
+    if (act === 'close') { state.root.remove(); return; }
+    if (act === 'refetch') { refetch(tab, b); return; }
+    if (!res) return;
+    var data = res.data || {};
+    if (act === 'p-link') copyText(data.url, '已复制订阅地址（TVBox→设置→配置地址粘贴）');
+    else if (act === 'p-dl') downloadJSON('tv-极速源-' + ((data.j && data.j._info && data.j._info.build) || fmtNow()).replace(/[: ]/g, '-').slice(0, 16) + '.json', data.j);
+    else if (act === 'z-link') copyText(data.duocangLink, '已复制多仓订阅地址（TVBox→设置→配置地址粘贴）');
+    else if (act === 'm-link') copyText(data.juheLink, '已复制聚合订阅地址（TVBox→设置→配置地址粘贴）');
+    else if (act === 'm-dl') downloadJSON('聚合TV-合并大源-' + (data.updated || fmtNow()).replace(/[: ]/g, '-') + '.json', data.merged);
+    else if (act === 's-link') { var s = (data.singles || [])[i]; if (s && s.url) copyText(s.url, '已复制 ' + s.name + ' 订阅地址'); }
+    else if (act === 's-dl') { var s2 = (data.singles || [])[i]; if (s2 && s2.cfg) downloadJSON((tab === 'play' ? 'TV' : '聚合TV') + '-' + s2.name + '.json', s2.cfg); }
+    else if (act === 'h-link') { var h1 = (data.items || [])[i]; if (h1) copyText(h1.url, '已复制 ' + h1.name + ' 导入链接'); }
+    else if (act === 'h-dl') { var h2 = (data.items || [])[i]; if (h2) downloadJSON('精选TV-' + h2.name + '.json', h2.cfg); }
+  }
+  function refetch(tab, btn){
+    if (state.loading[tab]) return;
+    state.loading[tab] = true;
+    if (btn) { btn.textContent = '重抓中…'; btn.disabled = true; }
+    var line = progLine('正在强制重新抓取…');
+    function prog(done, total, ok, fail){
+      if (!line || !line.isConnected) return;
+      if (!total) { line.textContent = '正在读取仓库数据…'; return; }
+      line.textContent = '进度 ' + done + ' / ' + total + ' · 可用源 ' + ok + ' · 失败 ' + fail;
+    }
+    TAB_INFO[tab].builder(true, tab === 'play' ? undefined : prog)
+      .then(function(res){
+        state.res[tab] = res;
+        state.loading[tab] = false;
+        if (state.cur === tab) renderTab(tab);
+      })
+      .catch(function(e){
+        state.loading[tab] = false;
+        if (state.cur === tab) renderFatal(tab, e);
+      });
+  }
+
+  /* ---------- 绑定唯一按钮 ---------- */
+  var btn = document.getElementById('tvBtn');
+  if (btn) btn.addEventListener('click', openCenter);
 })();
+
 </script>
 </body>
 </html>
